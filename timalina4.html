@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="is">
+<head>
+<meta charset="UTF-8">
+<title>Tímalína frá byrjun 20. aldar</title>
+<style>
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background-color: #f4f6f7;
+        color: #333;
+        margin: 0;
+        padding: 0;
+    }
+    
+    header {
+        background-color: #fff;
+        padding: 20px;
+        text-align: center;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+    }
+    
+    h1 { margin: 0; color: #2c3e50; font-weight: normal; }
+
+    .timeline-container {
+        width: 100vw;
+        height: calc(100vh - 75px);
+        overflow-x: auto;
+        overflow-y: hidden;
+        position: relative;
+    }
+
+    /* Gríðarlega breið braut svo hlutföllin hafi pláss */
+    .timeline-track {
+        position: relative;
+        min-width: 10000px; 
+        height: 100%;
+        margin: 0 100px;
+    }
+
+    .timeline-central-line {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        width: 100%;
+        height: 4px;
+        background: #bdc3c7;
+        transform: translateY(-50%);
+        z-index: 1;
+    }
+
+    /* Áratugamerkingar (Ticks) */
+    .tick { position: absolute; top: 50%; transform: translateX(-50%); z-index: 1; }
+    .tick-mark { width: 2px; height: 20px; background: #95a5a6; position: absolute; top: -10px; left: 50%; transform: translateX(-50%); }
+    .tick-label { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); font-weight: bold; font-size: 16px; color: #7f8c8d; background: #f4f6f7; padding: 0 5px; }
+
+    /* Hópur fyrir ártal á línunni */
+    .year-group {
+        position: absolute;
+        top: 50%;
+        width: 2px;
+        z-index: 5;
+    }
+
+    /* Táknakerfi (Icons) - Hrein textatákn unnin með CSS */
+    .marker {
+        position: absolute;
+        top: 0;
+        left: 0;
+        transform: translate(-50%, -50%);
+        z-index: 20;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: #f4f6f7; /* Brýtur miðlínuna snyrtilega */
+        border-radius: 50%;
+        width: 26px;
+        height: 26px;
+    }
+    .marker.war::after { content: "★"; font-size: 22px; color: #c0392b; line-height: 1; }
+    .marker.politics::after { content: "◆"; font-size: 22px; color: #f39c12; line-height: 1; }
+    .marker.economy::after { content: "◆"; font-size: 22px; color: #27ae60; line-height: 1; }
+    .marker.science::after { content: "■"; font-size: 16px; color: #9b59b6; line-height: 1; }
+    .marker.peace::after { content: "●"; font-size: 18px; color: #2980b9; line-height: 1; }
+
+    /* Lóðréttar línur frá miðju til atburða */
+    .stem { position: absolute; left: 0; transform: translateX(-50%); width: 2px; background: #bdc3c7; z-index: 5; }
+    .stem.up.long { bottom: 0; height: 200px; }
+    .stem.up.short { bottom: 0; height: 80px; }
+    .stem.down.long { top: 0; height: 200px; }
+    .stem.down.short { top: 0; height: 80px; }
+
+    /* Atburðakubbar */
+    .content-block {
+        position: absolute;
+        left: 0;
+        transform: translateX(-50%);
+        background: white;
+        padding: 12px;
+        border-radius: 6px;
+        box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+        width: 140px;
+        text-align: center;
+        cursor: default;
+        z-index: 10;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .content-block:hover {
+        z-index: 100;
+        box-shadow: 0 6px 15px rgba(0,0,0,0.2);
+    }
+
+    /* Fjórar aðskildar hæðir til að koma í veg fyrir skörun */
+    .top-high { bottom: 200px; }
+    .top-low { bottom: 80px; }
+    .bottom-high { top: 200px; }
+    .bottom-low { top: 80px; }
+
+    .year { font-size: 14px; font-weight: bold; color: #7f8c8d; display: block; margin-bottom: 4px; }
+    .title { font-size: 13px; color: #2c3e50; line-height: 1.3; }
+
+    /* Upplýsingagluggi við Hover */
+    .details-tooltip {
+        position: absolute;
+        background: #2c3e50;
+        color: white;
+        padding: 15px;
+        border-radius: 6px;
+        width: 250px;
+        font-size: 13px;
+        line-height: 1.5;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.3s ease, visibility 0.3s ease;
+        pointer-events: none;
+        z-index: 1000;
+        left: 50%;
+        transform: translateX(-50%);
+    }
+    
+    .top-high .details-tooltip, .top-low .details-tooltip { bottom: calc(100% + 15px); }
+    .bottom-high .details-tooltip, .bottom-low .details-tooltip { top: calc(100% + 15px); }
+    
+    .content-block:hover .details-tooltip { opacity: 1; visibility: visible; }
+
+</style>
+</head>
+<body>
+
+    <header>
+        <h1>Tímalína frá byrjun 20. aldar</h1>
+    </header>
+
+    <div class="timeline-container">
+        <div class="timeline-track">
+            <div class="timeline-central-line"></div>
+            
+            <div class="tick" style="left: 0%;"><div class="tick-mark"></div><div class="tick-label">1910</div></div>
+            <div class="tick" style="left: 8.33%;"><div class="tick-mark"></div><div class="tick-label">1920</div></div>
+            <div class="tick" style="left: 16.66%;"><div class="tick-mark"></div><div class="tick-label">1930</div></div>
+            <div class="tick" style="left: 25%;"><div class="tick-mark"></div><div class="tick-label">1940</div></div>
+            <div class="tick" style="left: 33.33%;"><div class="tick-mark"></div><div class="tick-label">1950</div></div>
+            <div class="tick" style="left: 41.66%;"><div class="tick-mark"></div><div class="tick-label">1960</div></div>
+            <div class="tick" style="left: 50%;"><div class="tick-mark"></div><div class="tick-label">1970</div></div>
+            <div class="tick" style="left: 58.33%;"><div class="tick-mark"></div><div class="tick-label">1980</div></div>
+            <div class="tick" style="left: 66.66%;"><div class="tick-mark"></div><div class="tick-label">1990</div></div>
+            <div class="tick" style="left: 75%;"><div class="tick-mark"></div><div class="tick-label">2000</div></div>
+            <div class="tick" style="left: 83.33%;"><div class="tick-mark"></div><div class="tick-label">2010</div></div>
+            <div class="tick" style="left: 91.66%;"><div class="tick-mark"></div><div class="tick-label">2020</div></div>
+            <div class="tick" style="left: 100%;"><div class="tick-mark"></div><div class="tick-label">2030</div></div>
+
+            <div class="year-group" style="left: 5%;">
+                <div class="marker politics"></div>
+                <div class="stem up short"></div>
+                <div class="content-block top-low">
+                    <span class="year">1916</span><span class="title">Framsóknar- og Alþýðuflokkurinn</span>
+                    <div class="details-tooltip">Stofnun þessara flokka markaði upphaf nútímastjórnmála á Íslandi.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 5.83%;">
+                <div class="marker war"></div>
+                <div class="stem down short"></div>
+                <div class="content-block bottom-low">
+                    <span class="year">1917</span><span class="title">Rússneska byltingin</span>
+                    <div class="details-tooltip">Bolsévikar tóku völdin í Rússlandi og stofnuðu fyrsta kommúnistaríki heims.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 10%;">
+                <div class="marker politics"></div>
+                <div class="stem up long"></div>
+                <div class="content-block top-high">
+                    <span class="year">1922</span><span class="title">Mussolini kemst til valda</span>
+                    <div class="details-tooltip">Benito Mussolini nýtti sér ólgu til að koma á fasísku einræði á Ítalíu.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 15.83%;">
+                <div class="marker economy"></div>
+                <div class="stem up long"></div> <div class="stem down short"></div>
+                
+                <div class="content-block top-high">
+                    <span class="year">1929</span><span class="title">Hrun á Wall Street</span>
+                    <div class="details-tooltip">Verðbréfahrun olli gríðarlegri efnahagslægð sem mótaði millistríðsárin.</div>
+                </div>
+                <div class="content-block top-low">
+                    <span class="year">1929</span><span class="title">Sjálfstæðisflokkurinn</span>
+                    <div class="details-tooltip">Borgaraleg hægriöfl sameinuðust til að fylkja liði gegn jafnaðarmönnum og kommúnistum.</div>
+                </div>
+                <div class="content-block bottom-low">
+                    <span class="year">1929</span><span class="title">Samyrkjubúskapur</span>
+                    <div class="details-tooltip">Stalín neyddi bændur í ríkisrekin bú, leiddi til hungursneyðar en flýtti iðnvæðingu.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 16.66%;">
+                <div class="marker politics"></div>
+                <div class="stem down long"></div>
+                <div class="content-block bottom-high">
+                    <span class="year">1930</span><span class="title">Kommúnistaflokkur Íslands</span>
+                    <div class="details-tooltip">Róttækir vinstrimenn stofnuðu flokk tengdan alþjóðahreyfingunni í Moskvu.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 18.33%;">
+                <div class="marker war"></div>
+                <div class="stem up short"></div>
+                <div class="content-block top-low">
+                    <span class="year">1932</span><span class="title">Gúttóslagurinn</span>
+                    <div class="details-tooltip">Hörðustu stéttaátök Íslandssögunnar vegna launalækkana í kreppunni.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 19.16%;">
+                <div class="marker politics"></div>
+                <div class="stem up long"></div>
+                <div class="stem down short"></div>
+                
+                <div class="content-block top-high">
+                    <span class="year">1933</span><span class="title">Hitler kemst til valda</span>
+                    <div class="details-tooltip">Breytti Þýskalandi í alræðisríki, leiddi til hervæðingar og gyðingaofsókna.</div>
+                </div>
+                <div class="content-block bottom-low">
+                    <span class="year">1933</span><span class="title">New Deal</span>
+                    <div class="details-tooltip">Aðgerðaáætlun Roosevelt Bandaríkjaforseta til að rífa þjóðina úr efnahagslægðinni.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 21.66%;">
+                <div class="marker war"></div>
+                <div class="stem up short"></div>
+                <div class="stem down long"></div>
+                
+                <div class="content-block top-low">
+                    <span class="year">1936</span><span class="title">Borgarstyrjöld á Spáni</span>
+                    <div class="details-tooltip">Blóðug átök sem urðu prufukeyrsla fyrir komandi heimsstyrjöld.</div>
+                </div>
+                <div class="content-block bottom-high">
+                    <span class="year">1936</span><span class="title">Moskvuréttarhöldin</span>
+                    <div class="details-tooltip">Pólitískir andstæðingar Stalíns neyddir til að játa landráð og teknir af lífi.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 23.33%;">
+                <div class="marker war"></div>
+                <div class="stem up long"></div>
+                <div class="stem down short"></div>
+                
+                <div class="content-block top-high">
+                    <span class="year">1938</span><span class="title">Austurríki innlimað</span>
+                    <div class="details-tooltip">Hitler sameinaði Austurríki við Þýskaland án mótstöðu frá stórveldum Evrópu.</div>
+                </div>
+                <div class="content-block bottom-low">
+                    <span class="year">1938</span><span class="title">Súdetahéröðin & Tékkó.</span>
+                    <div class="details-tooltip">Friðkaupastefnan mistókst þegar Hitler hirti loks alla Tékkóslóvakíu.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 24.16%;">
+                <div class="marker war"></div>
+                <div class="stem up short"></div>
+                <div class="content-block top-low">
+                    <span class="year">1939</span><span class="title">Innrás í Pólland</span>
+                    <div class="details-tooltip">Innrásin hóf seinni heimsstyrjöldina. Jafnframt átti finnska vetrarstríðið sér stað.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 25%;">
+                <div class="marker war"></div>
+                <div class="stem up long"></div>
+                <div class="stem down long"></div>
+                
+                <div class="content-block top-high">
+                    <span class="year">1940</span><span class="title">Tekur DAN, NOR, FRA</span>
+                    <div class="details-tooltip">Skjótar innrásir færðu Þjóðverjum stjórn á stórum hluta Vestur-Evrópu.</div>
+                </div>
+                <div class="content-block bottom-high">
+                    <span class="year">1940</span><span class="title">Bretar hernema Ísland</span>
+                    <div class="details-tooltip">Tryggðu sér fótfestu til að varna Þjóðverjum, batt enda á efnahagskreppuna þar.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 25.83%;">
+                <div class="marker war"></div>
+                <div class="stem up short"></div>
+                <div class="stem down short"></div>
+                
+                <div class="content-block top-low">
+                    <span class="year">1941</span><span class="title">Ræðst á Sovétríkin</span>
+                    <div class="details-tooltip">Hitler rauf griðasáttmálann og opnaði blóðugar austurvígstöðvar.</div>
+                </div>
+                <div class="content-block bottom-low">
+                    <span class="year">1941</span><span class="title">BNA tekur við á Íslandi</span>
+                    <div class="details-tooltip">Leystu Breta af hólmi, jók uppgang en olli miklum menningarárekstrum og „ástandinu“.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 28.33%;">
+                <div class="marker war"></div>
+                <div class="stem up long"></div>
+                <div class="stem down long"></div>
+                
+                <div class="content-block top-high">
+                    <span class="year">1944</span><span class="title">D-Dagur</span>
+                    <div class="details-tooltip">Koma hermanna á strendur Normandí var upphafið að endanlegum ósigri nasista.</div>
+                </div>
+                <div class="content-block bottom-high">
+                    <span class="year">1944</span><span class="title">Lýðveldisstofnun</span>
+                    <div class="details-tooltip">Íslendingar slitu konungssambandinu og lýstu yfir algjöru sjálfstæði.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 29.16%;">
+                <div class="marker peace"></div>
+                <div class="stem up short"></div>
+                <div class="stem down short"></div>
+                
+                <div class="content-block top-low">
+                    <span class="year">1945</span><span class="title">Stríðslok í Evrópu</span>
+                    <div class="details-tooltip">Eftir fall Berlínar gáfust Þjóðverjar upp skilyrðislaust.</div>
+                </div>
+                <div class="content-block bottom-low">
+                    <span class="year">1945</span><span class="title">Hiroshima & Nagasaki</span>
+                    <div class="details-tooltip">Beiting kjarnorkusprengja knúði fram uppgjöf Japana og enduðu stríðið í Kyrrahafi.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 30%;">
+                <div class="marker politics"></div>
+                <div class="stem up long"></div>
+                <div class="content-block top-high">
+                    <span class="year">1946</span><span class="title">Keflavíkursamningurinn</span>
+                    <div class="details-tooltip">Heimilaði áframhaldandi afnot BNA af flugvellinum, olli miklum pólitískum deilum.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 31.66%;">
+                <div class="marker economy"></div>
+                <div class="stem down long"></div>
+                <div class="content-block bottom-high">
+                    <span class="year">1948</span><span class="title">Marshallaðstoðin</span>
+                    <div class="details-tooltip">Fjárhagsaðstoð BNA til að endurreisa evrópsk efnahagskerfi og hamla kommúnisma.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 32.5%;">
+                <div class="marker politics"></div>
+                <div class="stem up short"></div>
+                <div class="content-block top-low">
+                    <span class="year">1949</span><span class="title">Slagsmál á Austurvelli</span>
+                    <div class="details-tooltip">Innganga Íslands í NATO olli miklum óeirðum utan við þinghúsið.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 33.33%;">
+                <div class="marker war"></div>
+                <div class="stem down short"></div>
+                <div class="content-block bottom-low">
+                    <span class="year">1950</span><span class="title">Kóreustríðið hefst</span>
+                    <div class="details-tooltip">Fyrstu stóru hermáttarátök kalda stríðsins hófust á Kóreuskaganum.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 34.16%;">
+                <div class="marker politics"></div>
+                <div class="stem up long"></div>
+                <div class="content-block top-high">
+                    <span class="year">1951</span><span class="title">Herverndarsamningur</span>
+                    <div class="details-tooltip">Spenna leiddi til þess að íslensk stjórnvöld óskuðu eftir bandarískum herafla.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 36.66%;">
+                <div class="marker politics"></div>
+                <div class="stem down long"></div>
+                <div class="content-block bottom-high">
+                    <span class="year">1954</span><span class="title">Stalín deyr</span>
+                    <div class="details-tooltip">Nikita Krústsjov tók við og mildaði hina grimmustu kúgun í Sovétríkjunum.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 37.5%;">
+                <div class="marker politics"></div>
+                <div class="stem up short"></div>
+                <div class="content-block top-low">
+                    <span class="year">1955</span><span class="title">Varsjárbandalagið</span>
+                    <div class="details-tooltip">Sovétríkin stofnuðu sitt eigið hernaðarbandalag og festu járntjaldið í sessi.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 38.33%;">
+                <div class="marker war"></div>
+                <div class="stem down short"></div>
+                <div class="content-block bottom-low">
+                    <span class="year">1956</span><span class="title">Uppreisn í Ungverjalandi</span>
+                    <div class="details-tooltip">Uppreisn gegn sovéskum yfirráðum bæld niður af mikilli hörku af Rauða hernum.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 39.16%;">
+                <div class="marker science"></div>
+                <div class="stem up long"></div>
+                <div class="content-block top-high">
+                    <span class="year">1957</span><span class="title">Spútnik</span>
+                    <div class="details-tooltip">Sovétríkin skutu á loft fyrsta gervihnettinum og hleyptu af stað geimkapphlaupinu.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 42.5%;">
+                <div class="marker politics"></div>
+                <div class="stem down long"></div>
+                <div class="content-block bottom-high">
+                    <span class="year">1961</span><span class="title">Berlínarmúrinn reistur</span>
+                    <div class="details-tooltip">A-Þjóðverjar reistu múr til að stöðva flótta fólks sem varð helsta tákn kalda stríðsins.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 43.33%;">
+                <div class="marker war"></div>
+                <div class="stem up short"></div>
+                <div class="content-block top-low">
+                    <span class="year">1962</span><span class="title">Kúbudeilan</span>
+                    <div class="details-tooltip">Heimurinn stóð á barmi kjarnorkustríðs vegna sovéskra flugskeyta á Kúbu.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 48.33%;">
+                <div class="marker war"></div>
+                <div class="stem down short"></div>
+                <div class="content-block bottom-low">
+                    <span class="year">1968</span><span class="title">Vorið í Prag</span>
+                    <div class="details-tooltip">Tilraunir til lýðræðislegra umbóta í Tékkóslóvakíu voru kæfðar í fæðingu.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 49.16%;">
+                <div class="marker science"></div>
+                <div class="stem up long"></div>
+                <div class="content-block top-high">
+                    <span class="year">1969</span><span class="title">Tungllendingin</span>
+                    <div class="details-tooltip">Bandaríkin unnu geimkapphlaupið þegar Neil Armstrong steig fyrstur á tunglið.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 51.66%;">
+                <div class="marker peace"></div>
+                <div class="stem down long"></div>
+                <div class="content-block bottom-high">
+                    <span class="year">1972</span><span class="title">SALT Samningarnir</span>
+                    <div class="details-tooltip">Bandaríkin og Sovétríkin undirrituðu samninga til að takmarka kjarnorkuvopn.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 52.5%;">
+                <div class="marker peace"></div>
+                <div class="stem up short"></div>
+                <div class="content-block top-low">
+                    <span class="year">1973</span><span class="title">BNA yfirgefa Víetnam</span>
+                    <div class="details-tooltip">Bandaríkjaher dró sig út úr Víetnam eftir mikið mannfall og vaxandi andstöðu.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 58.33%;">
+                <div class="marker politics"></div>
+                <div class="stem down short"></div>
+                <div class="content-block bottom-low">
+                    <span class="year">1980</span><span class="title">Sniðganga í Moskvu</span>
+                    <div class="details-tooltip">Bandaríkin sniðgengu Ólympíuleikana til að mótmæla innrás í Afganistan 1979.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 63.33%;">
+                <div class="marker peace"></div>
+                <div class="stem up long"></div>
+                <div class="content-block top-high">
+                    <span class="year">1986</span><span class="title">Fundurinn í Höfða</span>
+                    <div class="details-tooltip">Reagan og Gorbachev funduðu í Reykjavík sem markaði þáttaskil í afvopnun.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 65.83%;">
+                <div class="marker politics"></div>
+                <div class="stem down long"></div>
+                <div class="content-block bottom-high">
+                    <span class="year">1989</span><span class="title">Kommúnismi fellur í A-Evrópu</span>
+                    <div class="details-tooltip">Járntjaldið hrundi og einræðisstjórnir féllu í kjölfar friðsamlegra mótmæla.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 74.16%;">
+                <div class="marker politics"></div>
+                <div class="stem up short"></div>
+                <div class="content-block top-low">
+                    <span class="year">1999</span><span class="title">Pútín verður forseti</span>
+                    <div class="details-tooltip">Vladimír Pútín tók við völdum í Rússlandi og hóf að herða tökin innanlands.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 86.66%;">
+                <div class="marker war"></div>
+                <div class="stem down short"></div>
+                <div class="content-block bottom-low">
+                    <span class="year">2014</span><span class="title">Innlimun Krímskagans</span>
+                    <div class="details-tooltip">Rússar tóku Krímskagann af Úkraínu sem olli alþjóðlegri fordæmingu.</div>
+                </div>
+            </div>
+
+            <div class="year-group" style="left: 93.33%;">
+                <div class="marker war"></div>
+                <div class="stem up long"></div>
+                <div class="content-block top-high">
+                    <span class="year">2022</span><span class="title">Innrás í Úkraínu</span>
+                    <div class="details-tooltip">Allsherjarinnrás Rússa í Úkraínu leysti úr læðingi stærstu átök í Evrópu síðan í seinni heimsstyrjöldinni.</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</body>
+</html>
